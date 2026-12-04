@@ -1,5 +1,7 @@
 import os
 import asyncio
+import sys
+from pathlib import Path
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
 from dotenv import load_dotenv
@@ -11,6 +13,8 @@ load_dotenv()
 TAVILY_API_KEY = os.getenv('TAVILY_API_KEY')
 AVIATIONSTACK_API_KEY = os.getenv('AVIATIONSTACK_API_KEY')
 OPENWEATHER_API_KEY = os.getenv('OPENWEATHER_API_KEY')
+
+PROJECT_DIR = Path(__file__).resolve().parent
 
 client = MultiServerMCPClient({
     "tavily":{
@@ -28,15 +32,15 @@ client = MultiServerMCPClient({
       }
     },
      "weather": {
-          "transport": "stdio",
-          "command": r"D:\TripMate\TripMate\.venv\Scripts\python.exe",
-          "args": [
-            r"D:\TripMate\TripMate\custom_weather_mcp_server.py"
-          ],
-          "env": {
-            "OPENWEATHER_API_KEY": OPENWEATHER_API_KEY
-          }
+    "transport": "stdio",
+    "command": sys.executable,
+    "args": [
+        str(PROJECT_DIR / "custom_weather_mcp_server.py")
+    ],
+    "env": {
+        "OPENWEATHER_API_KEY": OPENWEATHER_API_KEY
     }
+}
 })
 
 
