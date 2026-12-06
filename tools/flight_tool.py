@@ -4,6 +4,7 @@ import certifi
 import airportsdata
 import pycountry
 import requests
+from http_client import get_with_retry
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -488,7 +489,10 @@ def search_flights(query: str, limit: int = 10):
         params["arr_iata"] = arr_iata
 
     try:
-        response = requests.get(BASE_URL, params=params, timeout=30)
+        response = get_with_retry(BASE_URL, params=params,  timeout=(3.05, 15))
+
+        response.raise_for_status()
+        
         data = response.json()
     except requests.exceptions.RequestException as e:
         return f"Flight API request failed: {e}"

@@ -10,9 +10,13 @@ from sqlalchemy import result_tuple
 
 load_dotenv()
 
-TAVILY_API_KEY = os.getenv('TAVILY_API_KEY')
-AVIATIONSTACK_API_KEY = os.getenv('AVIATIONSTACK_API_KEY')
-OPENWEATHER_API_KEY = os.getenv('OPENWEATHER_API_KEY')
+from config import settings
+
+
+TAVILY_API_KEY = settings["TAVILY_API_KEY"]
+AVIATIONSTACK_API_KEY = settings["AVIATIONSTACK_API_KEY"]
+OPENWEATHER_API_KEY = settings["OPENWEATHER_API_KEY"]
+
 
 PROJECT_DIR = Path(__file__).resolve().parent
 
@@ -106,32 +110,42 @@ async def avication_mcp_call(tool_name:str,tool_args: dict = None):
 
 weather_tool = None
 forecast_tool = None
+
+
 async def get_weather_server():
-    global weather_tool
-    global forecast_tool
+    global weather_tool, forecast_tool
+
+    if weather_tool is not None and forecast_tool is not None:
+        return weather_tool, forecast_tool
 
     tools = await client.get_tools()
 
     for tool in tools:
-        if tool.name == 'get_current_weather':
+        if tool.name == "get_current_weather":
             weather_tool = tool
-        if tool.name == 'get_forecast':
+
+        elif tool.name == "get_forecast":
             forecast_tool = tool
 
-    return weather_tool,forecast_tool
+    if weather_tool is None or forecast_tool is None:
+        raise RuntimeError(
+            "Required weather MCP tools were not found."
+        )
+
+    return weather_tool, forecast_tool
 
 
-async def get_custom_weather_updates(city:str,tool_name:str):
-    weather,forecast = await get_weather_server()
+async def get_custom_weather_updates(city: str, tool_name: str):
+    weather, forecast = await get_weather_server()
 
-    if tool_name == 'weather':
-        response = await weather.ainvoke({'city':city})
+    if tool_name == "weather":
+        return await weather.ainvoke({"city": city})
 
-    if tool_name == 'forecast':
-        response = await forecast.ainvoke({'city':city})
+    elif tool_name == "forecast":
+        return await forecast.ainvoke({"city": city})
 
-    return response
-
+    else:
+        raise ValueError(f"Unknown weather tool: {tool_name}")
 
 
 

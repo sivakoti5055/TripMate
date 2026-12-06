@@ -16,13 +16,13 @@ from tools.flight_tool import search_flights
 # from tools.tavily_tool import search
 from mcp_client import tavily_mcp_search,avication_mcp_call,get_custom_weather_updates
 import asyncio
+from config import settings
 load_dotenv()
 
 os.environ["SSL_CERT_FILE"] = certifi.where()
 os.environ["REQUESTS_CA_BUNDLE"] = certifi.where()
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-
+GROQ_API_KEY = settings["GROQ_API_KEY"]
 
 if not GROQ_API_KEY:
     raise ValueError("GROQ_API_KEY is not set in the environment variables.")
@@ -30,10 +30,7 @@ if not GROQ_API_KEY:
 
 
 def get_database_url():
-    DATABASE_URL = os.getenv("DATABASE_URL")
-
-    if not DATABASE_URL:
-        raise ValueError("DATABASE_URL is missing and not set in the environment variables.")
+    DATABASE_URL = settings["DATABASE_URL"]
 
     if "sslmode=" not in DATABASE_URL:
         if "?" in DATABASE_URL:
@@ -279,14 +276,25 @@ Generate:
 Return concise travel guidance.
 """
 
+
+async def fetch_flight_reference_data():
+    airport_data = await avication_mcp_call("list_airports")
+    airline_data = await avication_mcp_call("list_airlines")
+
+    return airport_data, airline_data
+
 # Flight Agent
 
 def flight_agent(state:TravelState):
     user_query = state['user_query']
 
-    airport_data = asyncio.run(avication_mcp_call('list_airports'))
+    # airport_data = asyncio.run(avication_mcp_call('list_airports'))
 
-    airline_data = asyncio.run(avication_mcp_call('list_airlines'))
+    # airline_data = asyncio.run(avication_mcp_call('list_airlines'))
+
+    airport_data, airline_data = asyncio.run(
+        fetch_flight_reference_data()
+    )
 
     prompt = Flight_Agent_prompt.format(
         user_query=user_query,
@@ -340,16 +348,37 @@ def extract_destination(query: str):
 
     return response.content.strip()
 
+async def fetch_weather_reports(city: str):
+    weather_report = await get_custom_weather_updates(
+        city, "weather"
+    )
+
+    forecast_report = await get_custom_weather_updates(
+        city, "forecast"
+    )
+
+    return weather_report, forecast_report
+
 # Weather Agent
 
 def weather_agent(state:TravelState):
+    user_query = state["user_query"]
+
+    city = extract_destination(user_query)
+
+    weather_report, forecast_report = asyncio.run(
+        fetch_weather_reports(city)
+    )
+
     prompt = f"""
         Act as a weather expert.
         Based on the user's query and the weather information.
     
         user_query: {state['user_query']}
-        weather_report: {get_custom_weather_updates(extract_destination(state['user_query']),'weather')}
-        forecast_report: {get_custom_weather_updates(extract_destination(state['user_query']),'forecast')}
+        Destination: {city}
+
+        Weather report: {weather_report}
+        Forecast report: {forecast_report}
     
         Form above information prepare the weather and forecast information of the city or place.
     
@@ -592,7 +621,7 @@ travel_graph = graph.compile(checkpointer=checkpointer)
 
 def run_travel_agent(user_input:str,thread_id:str | None=None):
     if not thread_id:
-        thread_id = f" user_{uuid.uuid4().hex}"
+        thread_id = f"user_{uuid.uuid4().hex}"
 
     config = {
         "configurable":{
