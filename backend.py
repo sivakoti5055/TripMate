@@ -75,7 +75,13 @@ class TravelState(TypedDict):
 
     # llm_calls: Annotated[int, operator.add]
 
-KNOWN_AGENTS = {"flight_agent", "hotel_agent", "itenary_agent", "final_agent","weather_agent"}
+KNOWN_AGENTS = {
+    "flight_agent",
+    "hotel_agent",
+    "weather_agent",
+    "budget_agent",
+    "itenary_agent"
+}
 
 AGENT_ORDER  = [
     "flight_agent",
